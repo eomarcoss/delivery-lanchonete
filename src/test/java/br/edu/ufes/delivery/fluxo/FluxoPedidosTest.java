@@ -6,6 +6,9 @@ import br.edu.ufes.delivery.pedido.Pedido.Produto;
 import br.edu.ufes.delivery.pedido.ResultadoPedido;
 import br.edu.ufes.delivery.pedido.ResultadoPedido.Etapa;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -21,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FluxoPedidosTest {
-    private static final List<Item> CARRINHO = List.of(new Item(Produto.HAMBURGUER, 2));
+    private static final List<Item> CARRINHO = Collections.singletonList(new Item(Produto.HAMBURGUER, 2));
     private static FluxoPedidos fluxo;
 
     @BeforeAll
@@ -42,28 +45,28 @@ class FluxoPedidosTest {
         ResultadoPedido resultado = fluxo.processar(new Pedido(CARRINHO, ENTREGA, new BigDecimal(distancia)));
 
         assertTrue(resultado.aprovado());
-        assertEquals(new BigDecimal("50.00"), resultado.subtotal());
-        assertEquals(new BigDecimal(frete), resultado.frete());
-        assertEquals(new BigDecimal(total), resultado.total());
-        assertEquals(List.of("direct:validar", "direct:subtotal", "direct:frete", "direct:totalizar"),
+        assertEquals(new BigDecimal("50.00"), resultado.getSubtotal());
+        assertEquals(new BigDecimal(frete), resultado.getFrete());
+        assertEquals(new BigDecimal(total), resultado.getTotal());
+        assertEquals(Arrays.asList("direct:validar", "direct:subtotal", "direct:frete", "direct:totalizar"),
                 canais(resultado));
     }
 
     @Test
     void retiradaReutilizaOsCanaisComunsESomaProdutosDiferentes() {
-        List<Item> itens = List.of(new Item(Produto.HAMBURGUER, 2), new Item(Produto.SUCO, 1));
+        List<Item> itens = Arrays.asList(new Item(Produto.HAMBURGUER, 2), new Item(Produto.SUCO, 1));
         ResultadoPedido resultado = fluxo.processar(new Pedido(itens, RETIRADA, null));
 
         assertTrue(resultado.aprovado());
-        assertEquals(new BigDecimal("58.00"), resultado.subtotal());
-        assertEquals(new BigDecimal("0.00"), resultado.frete());
-        assertEquals(new BigDecimal("58.00"), resultado.total());
-        assertEquals(List.of("direct:validar", "direct:subtotal", "direct:totalizar"), canais(resultado));
+        assertEquals(new BigDecimal("58.00"), resultado.getSubtotal());
+        assertEquals(new BigDecimal("0.00"), resultado.getFrete());
+        assertEquals(new BigDecimal("58.00"), resultado.getTotal());
+        assertEquals(Arrays.asList("direct:validar", "direct:subtotal", "direct:totalizar"), canais(resultado));
     }
 
     @Test
     void pedidoSemItensParaNaValidacao() {
-        ResultadoPedido resultado = fluxo.processar(new Pedido(List.of(), RETIRADA, null));
+        ResultadoPedido resultado = fluxo.processar(new Pedido(Collections.emptyList(), RETIRADA, null));
         assertRejeitadoNaValidacao(resultado);
     }
 
@@ -75,17 +78,21 @@ class FluxoPedidosTest {
 
     @Test
     void itemComQuantidadeInvalidaParaNaValidacao() {
-        var itens = List.of(new Item(Produto.SUCO, 100));
+        List<Item> itens = Collections.singletonList(new Item(Produto.SUCO, 100));
         assertRejeitadoNaValidacao(fluxo.processar(new Pedido(itens, RETIRADA, null)));
     }
 
     private static void assertRejeitadoNaValidacao(ResultadoPedido resultado) {
         assertFalse(resultado.aprovado());
-        assertNull(resultado.total());
-        assertEquals(List.of("direct:validar"), canais(resultado));
+        assertNull(resultado.getTotal());
+        assertEquals(Collections.singletonList("direct:validar"), canais(resultado));
     }
 
     private static List<String> canais(ResultadoPedido resultado) {
-        return resultado.etapas().stream().map(Etapa::canal).toList();
+        List<String> canais = new ArrayList<>();
+        for (Etapa etapa : resultado.getEtapas()) {
+            canais.add(etapa.getCanal());
+        }
+        return canais;
     }
 }

@@ -1,13 +1,36 @@
 package br.edu.ufes.delivery.pedido;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
-public record Pedido(List<Item> itens, Modalidade modalidade, BigDecimal distanciaKm) {
-    public Pedido {
-        itens = List.copyOf(itens);
-        Objects.requireNonNull(modalidade);
+public final class Pedido {
+    private final List<Item> itens;
+    private final Modalidade modalidade;
+    private final BigDecimal distanciaKm;
+
+    public Pedido(List<Item> itens, Modalidade modalidade, BigDecimal distanciaKm) {
+        List<Item> copiaDosItens = new ArrayList<>();
+        for (Item item : itens) {
+            copiaDosItens.add(Objects.requireNonNull(item));
+        }
+        this.itens = Collections.unmodifiableList(copiaDosItens);
+        this.modalidade = Objects.requireNonNull(modalidade);
+        this.distanciaKm = distanciaKm;
+    }
+
+    public List<Item> getItens() {
+        return itens;
+    }
+
+    public Modalidade getModalidade() {
+        return modalidade;
+    }
+
+    public BigDecimal getDistanciaKm() {
+        return distanciaKm;
     }
 
     public enum Modalidade {
@@ -40,22 +63,34 @@ public record Pedido(List<Item> itens, Modalidade modalidade, BigDecimal distanc
             this.preco = new BigDecimal(preco);
         }
 
-        public String nome() {
+        public String getNome() {
             return nome;
         }
 
-        public BigDecimal preco() {
+        public BigDecimal getPreco() {
             return preco;
         }
     }
 
-    public record Item(Produto produto, int quantidade) {
-        public Item {
-            Objects.requireNonNull(produto);
+    public static final class Item {
+        private final Produto produto;
+        private final int quantidade;
+
+        public Item(Produto produto, int quantidade) {
+            this.produto = Objects.requireNonNull(produto);
+            this.quantidade = quantidade;
         }
 
-        public BigDecimal valor() {
-            return produto.preco().multiply(BigDecimal.valueOf(quantidade));
+        public Produto getProduto() {
+            return produto;
+        }
+
+        public int getQuantidade() {
+            return quantidade;
+        }
+
+        public BigDecimal calcularValor() {
+            return produto.getPreco().multiply(BigDecimal.valueOf(quantidade));
         }
     }
 }

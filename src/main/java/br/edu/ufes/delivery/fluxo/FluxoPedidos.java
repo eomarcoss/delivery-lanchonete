@@ -4,6 +4,8 @@ import br.edu.ufes.delivery.pedido.Pedido;
 import br.edu.ufes.delivery.pedido.ResultadoPedido;
 import org.apache.camel.CamelContext;
 import org.apache.camel.Exchange;
+import org.apache.camel.Predicate;
+import org.apache.camel.Processor;
 import org.apache.camel.ProducerTemplate;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.impl.DefaultCamelContext;
@@ -35,10 +37,12 @@ public final class FluxoPedidos implements AutoCloseable {
     }
 
     public ResultadoPedido processar(Pedido pedido) {
-        String entrada = switch (pedido.modalidade()) {
-            case ENTREGA -> ENTREGA;
-            case RETIRADA -> RETIRADA;
-        };
+        String entrada;
+        if (pedido.getModalidade() == Pedido.Modalidade.ENTREGA) {
+            entrada = ENTREGA;
+        } else {
+            entrada = RETIRADA;
+        }
         EstadoPedido estado = produtor.requestBody(entrada, new EstadoPedido(pedido), EstadoPedido.class);
         return estado.resultado();
     }
@@ -59,9 +63,16 @@ public final class FluxoPedidos implements AutoCloseable {
     private static final class Rotas extends RouteBuilder {
         @Override
         public void configure() {
+            Predicate pedidoValido = new Predicate() {
+                @Override
+                public boolean matches(Exchange exchange) {
+                    return estado(exchange).erro == null;
+                }
+            };
+
             from(ENTREGA).routeId("pedido-entrega")
                     .to(VALIDAR)
-                    .filter(exchange -> estado(exchange).erro == null)
+                    .filter(pedidoValido)
                         .to(SUBTOTAL)
                         .to(FRETE)
                         .to(TOTALIZAR)
@@ -69,19 +80,39 @@ public final class FluxoPedidos implements AutoCloseable {
 
             from(RETIRADA).routeId("pedido-retirada")
                     .to(VALIDAR)
-                    .filter(exchange -> estado(exchange).erro == null)
+                    .filter(pedidoValido)
                         .to(SUBTOTAL)
                         .to(TOTALIZAR)
                     .end();
 
             from(VALIDAR).routeId("filtro-validar")
-                    .process(exchange -> FiltrosPedido.validar(estado(exchange)));
+                    .process(new Processor() {
+                        @Override
+                        public void process(Exchange exchange) {
+                            FiltrosPedido.validar(estado(exchange));
+                        }
+                    });
             from(SUBTOTAL).routeId("filtro-subtotal")
-                    .process(exchange -> FiltrosPedido.calcularSubtotal(estado(exchange)));
+                    .process(new Processor() {
+                        @Override
+                        public void process(Exchange exchange) {
+                            FiltrosPedido.calcularSubtotal(estado(exchange));
+                        }
+                    });
             from(FRETE).routeId("filtro-frete")
-                    .process(exchange -> FiltrosPedido.calcularFrete(estado(exchange)));
+                    .process(new Processor() {
+                        @Override
+                        public void process(Exchange exchange) {
+                            FiltrosPedido.calcularFrete(estado(exchange));
+                        }
+                    });
             from(TOTALIZAR).routeId("filtro-totalizar")
-                    .process(exchange -> FiltrosPedido.totalizar(estado(exchange)));
+                    .process(new Processor() {
+                        @Override
+                        public void process(Exchange exchange) {
+                            FiltrosPedido.totalizar(estado(exchange));
+                        }
+                    });
         }
     }
 }

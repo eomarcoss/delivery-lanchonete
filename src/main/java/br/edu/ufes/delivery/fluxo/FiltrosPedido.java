@@ -2,6 +2,7 @@ package br.edu.ufes.delivery.fluxo;
 
 import br.edu.ufes.delivery.pedido.Moeda;
 import br.edu.ufes.delivery.pedido.Pedido;
+import br.edu.ufes.delivery.pedido.Pedido.Item;
 import br.edu.ufes.delivery.pedido.ResultadoPedido.Etapa;
 import java.math.BigDecimal;
 
@@ -12,22 +13,25 @@ final class FiltrosPedido {
     static void validar(EstadoPedido estado) {
         Pedido pedido = estado.pedido;
         estado.erro = erroDeValidacao(pedido);
-        String entrada = pedido.modalidade() + " · linhas do pedido: " + pedido.itens().size();
+        String entrada = pedido.getModalidade() + " · linhas do pedido: " + pedido.getItens().size();
         String saida = estado.erro == null ? "Pedido válido" : estado.erro;
         estado.etapas.add(new Etapa(FluxoPedidos.VALIDAR, "Validar pedido", entrada, saida));
     }
 
     static void calcularSubtotal(EstadoPedido estado) {
-        estado.subtotal = estado.pedido.itens().stream()
-                .map(Pedido.Item::valor)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        int quantidade = estado.pedido.itens().stream().mapToInt(Pedido.Item::quantidade).sum();
+        BigDecimal subtotal = BigDecimal.ZERO;
+        int quantidade = 0;
+        for (Item item : estado.pedido.getItens()) {
+            subtotal = subtotal.add(item.calcularValor());
+            quantidade += item.getQuantidade();
+        }
+        estado.subtotal = subtotal;
         estado.etapas.add(new Etapa(FluxoPedidos.SUBTOTAL, "Calcular subtotal",
                 quantidade + " unidade(s)", Moeda.formatar(estado.subtotal)));
     }
 
     static void calcularFrete(EstadoPedido estado) {
-        BigDecimal distancia = estado.pedido.distanciaKm();
+        BigDecimal distancia = estado.pedido.getDistanciaKm();
         Frete.Regra regra = Frete.regraPara(distancia);
         estado.frete = regra.calcular(distancia);
         String entrada = distancia.stripTrailingZeros().toPlainString().replace('.', ',') + " km";
@@ -43,14 +47,17 @@ final class FiltrosPedido {
     }
 
     private static String erroDeValidacao(Pedido pedido) {
-        if (pedido.itens().isEmpty()) {
+        if (pedido.getItens().isEmpty()) {
             return "Adicione pelo menos um item ao pedido.";
         }
-        if (pedido.itens().stream().anyMatch(item -> item.quantidade() < 1 || item.quantidade() > 99)) {
-            return "A quantidade de cada item deve estar entre 1 e 99.";
+        for (Item item : pedido.getItens()) {
+            int quantidade = item.getQuantidade();
+            if (quantidade < 1 || quantidade > 99) {
+                return "A quantidade de cada item deve estar entre 1 e 99.";
+            }
         }
-        if (pedido.modalidade() == Pedido.Modalidade.ENTREGA
-                && (pedido.distanciaKm() == null || pedido.distanciaKm().signum() <= 0)) {
+        if (pedido.getModalidade() == Pedido.Modalidade.ENTREGA
+                && (pedido.getDistanciaKm() == null || pedido.getDistanciaKm().signum() <= 0)) {
             return "Informe uma distância maior que zero para a entrega.";
         }
         return null;

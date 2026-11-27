@@ -13,6 +13,8 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.math.BigDecimal;
@@ -24,6 +26,7 @@ import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -105,10 +108,10 @@ public final class JanelaPedido extends JFrame {
         for (Produto produto : Produto.values()) {
             JSpinner quantidade = new JSpinner(new SpinnerNumberModel(0, 0, 99, 1));
             quantidades.put(produto, quantidade);
-            JLabel nome = new JLabel(produto.nome());
+            JLabel nome = new JLabel(produto.getNome());
             nome.setLabelFor(quantidade);
             grade.add(nome);
-            grade.add(new JLabel(Moeda.formatar(produto.preco())));
+            grade.add(new JLabel(Moeda.formatar(produto.getPreco())));
             grade.add(quantidade);
         }
         painel.add(grade, BorderLayout.CENTER);
@@ -140,14 +143,29 @@ public final class JanelaPedido extends JFrame {
         JPanel acoes = new JPanel(new FlowLayout(FlowLayout.RIGHT, 7, 0));
         acoes.setOpaque(false);
         JButton limpar = new JButton("Limpar");
-        limpar.addActionListener(event -> limpar());
+        limpar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent evento) {
+                limpar();
+            }
+        });
         JButton processar = new JButton("Processar pedido");
-        processar.addActionListener(event -> processar());
+        processar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent evento) {
+                processar();
+            }
+        });
         acoes.add(limpar);
         acoes.add(processar);
         painel.add(acoes, BorderLayout.SOUTH);
         getRootPane().setDefaultButton(processar);
-        modalidade.addActionListener(event -> distancia.setEnabled(modalidade.getSelectedItem() == Modalidade.ENTREGA));
+        modalidade.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent evento) {
+                distancia.setEnabled(modalidade.getSelectedItem() == Modalidade.ENTREGA);
+            }
+        });
         return painel;
     }
 
@@ -187,7 +205,7 @@ public final class JanelaPedido extends JFrame {
             try {
                 spinner.commitEdit();
             } catch (ParseException falha) {
-                mostrarStatus("Confira a quantidade de " + linha.getKey().nome() + ".", ERRO);
+                mostrarStatus("Confira a quantidade de " + linha.getKey().getNome() + ".", ERRO);
                 spinner.requestFocusInWindow();
                 return;
             }
@@ -200,16 +218,16 @@ public final class JanelaPedido extends JFrame {
         Modalidade modo = (Modalidade) modalidade.getSelectedItem();
         BigDecimal quilometros = modo == Modalidade.ENTREGA ? lerDistancia() : null;
         ResultadoPedido resultado = fluxo.processar(new Pedido(itens, modo, quilometros));
-        for (ResultadoPedido.Etapa etapa : resultado.etapas()) {
-            etapas.addRow(new Object[] {etapa.canal(), etapa.filtro(), etapa.entrada(), etapa.saida()});
+        for (ResultadoPedido.Etapa etapa : resultado.getEtapas()) {
+            etapas.addRow(new Object[] {etapa.getCanal(), etapa.getFiltro(), etapa.getEntrada(), etapa.getSaida()});
         }
         if (resultado.aprovado()) {
-            subtotal.setText(Moeda.formatar(resultado.subtotal()));
-            frete.setText(Moeda.formatar(resultado.frete()));
-            total.setText(Moeda.formatar(resultado.total()));
+            subtotal.setText(Moeda.formatar(resultado.getSubtotal()));
+            frete.setText(Moeda.formatar(resultado.getFrete()));
+            total.setText(Moeda.formatar(resultado.getTotal()));
             mostrarStatus("Pedido processado.", VERDE);
         } else {
-            mostrarStatus(resultado.erro(), ERRO);
+            mostrarStatus(resultado.getErro(), ERRO);
         }
     }
 
@@ -222,12 +240,14 @@ public final class JanelaPedido extends JFrame {
     }
 
     private void limpar() {
-        quantidades.values().forEach(spinner -> {
+        for (JSpinner spinner : quantidades.values()) {
             spinner.setValue(0);
-            if (spinner.getEditor() instanceof JSpinner.DefaultEditor editor) {
+            JComponent componente = spinner.getEditor();
+            if (componente instanceof JSpinner.DefaultEditor) {
+                JSpinner.DefaultEditor editor = (JSpinner.DefaultEditor) componente;
                 editor.getTextField().setValue(0);
             }
-        });
+        }
         modalidade.setSelectedItem(Modalidade.ENTREGA);
         distancia.setText("3");
         limparResultado();
