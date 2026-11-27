@@ -51,37 +51,40 @@ final class TelaPedidos extends JPanel {
     private final JComboBox<Modalidade> modalidade = new JComboBox<>(Modalidade.values());
     private final JComboBox<Produto> produto = new JComboBox<>(Produto.values());
     private final JSpinner quantidade = new JSpinner(new SpinnerNumberModel(1, 1, 99, 1));
-    private final DefaultTableModel itens = Estilo.modelo("Produto", "Qtd.", "Unitário", "Subtotal");
+    private final DefaultTableModel itens = Estilo.modelo("Produto", "Quantidade", "Preço unitário", "Subtotal");
     private final JTable tabelaItens = Estilo.tabela(itens);
     private final DefaultTableModel etapas = Estilo.modelo("Canal", "Filtro", "Entrada", "Saída");
     private final JButton processar = Estilo.botao("Processar pedido", true);
-    private final JLabel subtotal = Estilo.rotulo("—", Estilo.TEXTO, Font.BOLD, 16);
-    private final JLabel frete = Estilo.rotulo("—", Estilo.TEXTO, Font.BOLD, 16);
-    private final JLabel total = Estilo.rotulo("—", Estilo.AZUL, Font.BOLD, 20);
+    private final JLabel subtotal = Estilo.rotulo("—", Estilo.TEXTO, Font.PLAIN, 12);
+    private final JLabel frete = Estilo.rotulo("—", Estilo.TEXTO, Font.PLAIN, 12);
+    private final JLabel total = Estilo.rotulo("—", Estilo.TEXTO, Font.BOLD, 12);
     private final JLabel status = Estilo.rotulo("Adicione um produto para começar.",
-            Estilo.TEXTO_SECUNDARIO, Font.PLAIN, 13);
+            Estilo.TEXTO_SECUNDARIO, Font.PLAIN, 12);
+    private final JPanel areaResultado;
 
     TelaPedidos(FluxoPedidos fluxo, JanelaPedido janela) {
-        super(new BorderLayout(0, 14));
+        super(new BorderLayout(0, 12));
         this.fluxo = fluxo;
         this.janela = janela;
         setBackground(Estilo.FUNDO);
-        setBorder(BorderFactory.createEmptyBorder(19, 23, 19, 23));
-        add(Estilo.cabecalho("Gerenciar pedidos", "Monte o carrinho e acompanhe o cálculo de entrega ou retirada."),
+        setBorder(BorderFactory.createEmptyBorder(16, 17, 15, 17));
+        add(Estilo.cabecalho("Gerenciar pedidos", "Informe os dados e adicione os produtos ao pedido."),
                 BorderLayout.NORTH);
 
-        JPanel corpo = new JPanel(new BorderLayout(0, 13));
-        corpo.setOpaque(false);
-        JPanel editor = new JPanel(new BorderLayout(0, 10));
-        editor.setOpaque(false);
-        JPanel colunas = new JPanel(new GridLayout(1, 2, 14, 0));
-        colunas.setOpaque(false);
-        colunas.add(criarDados());
-        colunas.add(criarCarrinho());
-        editor.add(colunas, BorderLayout.CENTER);
-        editor.add(criarAcoes(), BorderLayout.SOUTH);
-        corpo.add(editor, BorderLayout.NORTH);
-        corpo.add(criarResultado(), BorderLayout.CENTER);
+        JPanel corpo = new JPanel(new BorderLayout(0, 9));
+        corpo.setBackground(Estilo.FUNDO);
+        corpo.add(criarDados(), BorderLayout.NORTH);
+        corpo.add(criarCarrinho(), BorderLayout.CENTER);
+
+        JPanel rodape = new JPanel(new BorderLayout(0, 6));
+        rodape.setOpaque(false);
+        rodape.add(criarAcoes(), BorderLayout.NORTH);
+        areaResultado = criarResultado();
+        areaResultado.setVisible(false);
+        rodape.add(areaResultado, BorderLayout.CENTER);
+        rodape.add(status, BorderLayout.SOUTH);
+        corpo.add(rodape, BorderLayout.SOUTH);
+
         JScrollPane rolagem = new JScrollPane(corpo);
         rolagem.setBorder(BorderFactory.createEmptyBorder());
         rolagem.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
@@ -101,43 +104,35 @@ final class TelaPedidos extends JPanel {
 
     private JPanel criarDados() {
         JPanel painel = Estilo.secao("Dados do pedido");
-        JPanel campos = new JPanel(new GridLayout(0, 1, 0, 10));
+        JPanel campos = new JPanel(new GridLayout(2, 2, 10, 6));
         campos.setOpaque(false);
         campos.add(campo("Nome do cliente", cliente));
+        campos.add(campo("Cidade", cidade));
+        campos.add(campo("Bairro", bairro));
 
-        JPanel local = new JPanel(new GridLayout(1, 2, 10, 0));
-        local.setOpaque(false);
-        local.add(campo("Cidade", cidade));
-        local.add(campo("Bairro", bairro));
-        campos.add(local);
-
-        JPanel entrega = new JPanel(new GridLayout(1, 2, 10, 0));
+        JPanel entrega = new JPanel(new GridLayout(1, 2, 8, 0));
         entrega.setOpaque(false);
         entrega.add(campo("Modalidade", modalidade));
         entrega.add(campo("Distância (km)", distancia));
         campos.add(entrega);
-        JPanel conteudo = new JPanel(new BorderLayout());
-        conteudo.setOpaque(false);
-        conteudo.add(campos, BorderLayout.NORTH);
-        painel.add(conteudo, BorderLayout.CENTER);
-        painel.add(criarResumo(), BorderLayout.SOUTH);
+        painel.add(campos, BorderLayout.CENTER);
+        painel.add(criarSeletorItens(), BorderLayout.SOUTH);
         return painel;
     }
 
     private static JPanel campo(String nome, JComponent componente) {
         JPanel painel = new JPanel(new BorderLayout(0, 4));
         painel.setOpaque(false);
-        JLabel rotulo = Estilo.rotulo(nome, Estilo.TEXTO, Font.BOLD, 12);
+        JLabel rotulo = Estilo.rotulo(nome, Estilo.TEXTO, Font.PLAIN, 12);
         rotulo.setLabelFor(componente);
-        componente.setPreferredSize(new Dimension(0, 29));
+        componente.setPreferredSize(new Dimension(0, 25));
         painel.add(rotulo, BorderLayout.NORTH);
         painel.add(componente, BorderLayout.CENTER);
         return painel;
     }
 
-    private JPanel criarCarrinho() {
-        JPanel painel = Estilo.secao("Itens do pedido");
-        JPanel selecao = new JPanel(new BorderLayout(0, 6));
+    private JPanel criarSeletorItens() {
+        JPanel selecao = new JPanel(new FlowLayout(FlowLayout.LEFT, 7, 0));
         selecao.setOpaque(false);
         produto.setRenderer(new DefaultListCellRenderer() {
             @Override
@@ -151,35 +146,35 @@ final class TelaPedidos extends JPanel {
                 return super.getListCellRendererComponent(lista, texto, linha, selecionado, temFoco);
             }
         });
-        selecao.add(campo("Produto", produto), BorderLayout.NORTH);
+        JLabel rotuloProduto = Estilo.rotulo("Produto", Estilo.TEXTO, Font.PLAIN, 12);
+        rotuloProduto.setLabelFor(produto);
+        produto.setPreferredSize(new Dimension(216, 25));
+        selecao.add(rotuloProduto);
+        selecao.add(produto);
 
-        JPanel controles = new JPanel(new BorderLayout());
-        controles.setOpaque(false);
-        JPanel controleQuantidade = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
-        controleQuantidade.setOpaque(false);
-        JLabel rotulo = Estilo.rotulo("Quantidade", Estilo.TEXTO, Font.BOLD, 12);
-        rotulo.setLabelFor(quantidade);
-        quantidade.setPreferredSize(new Dimension(55, 29));
-        controleQuantidade.add(rotulo);
-        controleQuantidade.add(quantidade);
-        controles.add(controleQuantidade, BorderLayout.WEST);
-        JButton adicionar = Estilo.botao("Adicionar item", true);
+        JLabel rotuloQuantidade = Estilo.rotulo("Quantidade", Estilo.TEXTO, Font.PLAIN, 12);
+        rotuloQuantidade.setLabelFor(quantidade);
+        quantidade.setPreferredSize(new Dimension(50, 24));
+        selecao.add(rotuloQuantidade);
+        selecao.add(quantidade);
+
+        JButton adicionar = Estilo.botao("Adicionar item", false);
         adicionar.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent evento) {
                 adicionarItem();
             }
         });
-        controles.add(adicionar, BorderLayout.EAST);
-        selecao.add(controles, BorderLayout.SOUTH);
+        selecao.add(adicionar);
+        return selecao;
+    }
 
-        JPanel conteudo = new JPanel(new BorderLayout(0, 8));
-        conteudo.setOpaque(false);
-        conteudo.add(selecao, BorderLayout.NORTH);
-        Estilo.larguras(tabelaItens, 175, 45, 68, 82);
-        conteudo.add(Estilo.rolagem(tabelaItens, 108), BorderLayout.CENTER);
+    private JPanel criarCarrinho() {
+        JPanel painel = Estilo.secao("Itens do pedido");
+        Estilo.larguras(tabelaItens, 260, 124, 145, 143);
+        painel.add(Estilo.rolagem(tabelaItens, 126), BorderLayout.CENTER);
 
-        JButton remover = Estilo.botao("Remover item", false);
+        JButton remover = Estilo.botao("Remover item selecionado", false);
         remover.setEnabled(false);
         remover.addActionListener(new ActionListener() {
             @Override
@@ -193,11 +188,7 @@ final class TelaPedidos extends JPanel {
                 remover.setEnabled(tabelaItens.getSelectedRow() >= 0);
             }
         });
-        JPanel rodape = new JPanel(new BorderLayout());
-        rodape.setOpaque(false);
-        rodape.add(remover, BorderLayout.WEST);
-        conteudo.add(rodape, BorderLayout.SOUTH);
-        painel.add(conteudo, BorderLayout.CENTER);
+        painel.add(remover, BorderLayout.SOUTH);
         return painel;
     }
 
@@ -207,15 +198,7 @@ final class TelaPedidos extends JPanel {
         processar.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent evento) {
-                executarPedido(true);
-            }
-        });
-        JButton cotar = Estilo.botao("Recalcular cotação", false);
-        cotar.setToolTipText("Executa os filtros e mostra os valores calculados.");
-        cotar.addActionListener(new ActionListener() {
-            @Override
-            public void actionPerformed(ActionEvent evento) {
-                executarPedido(false);
+                executarPedido();
             }
         });
         JButton limpar = Estilo.botao("Limpar", false);
@@ -226,7 +209,6 @@ final class TelaPedidos extends JPanel {
             }
         });
         painel.add(processar);
-        painel.add(cotar);
         painel.add(limpar);
         return painel;
     }
@@ -235,24 +217,19 @@ final class TelaPedidos extends JPanel {
         JPanel painel = Estilo.secao("Etapas do processamento");
         JTable tabela = Estilo.tabela(etapas);
         Estilo.larguras(tabela, 134, 170, 230, 310);
-        painel.add(Estilo.rolagem(tabela, 138), BorderLayout.CENTER);
+        painel.add(Estilo.rolagem(tabela, 113), BorderLayout.CENTER);
 
-        painel.add(status, BorderLayout.SOUTH);
-        return painel;
-    }
-
-    private JPanel criarResumo() {
-        JPanel resumo = new JPanel(new GridLayout(1, 3, 10, 0));
-        resumo.setBackground(new Color(0xEFF5FD));
-        resumo.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
+        JPanel resumo = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        resumo.setOpaque(false);
         resumo.add(valorDoResumo("Subtotal", subtotal));
         resumo.add(valorDoResumo("Frete", frete));
         resumo.add(valorDoResumo("Total", total));
-        return resumo;
+        painel.add(resumo, BorderLayout.SOUTH);
+        return painel;
     }
 
     private static JPanel valorDoResumo(String titulo, JLabel valor) {
-        JPanel painel = new JPanel(new GridLayout(0, 1, 0, 2));
+        JPanel painel = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         painel.setOpaque(false);
         painel.add(Estilo.rotulo(titulo, Estilo.TEXTO_SECUNDARIO, Font.PLAIN, 12));
         painel.add(valor);
@@ -337,7 +314,7 @@ final class TelaPedidos extends JPanel {
         alterarPedido();
     }
 
-    private void executarPedido(boolean registrar) {
+    private void executarPedido() {
         limparResultado();
         Modalidade modo = (Modalidade) modalidade.getSelectedItem();
         BigDecimal quilometros = modo == Modalidade.ENTREGA ? lerDistancia() : null;
@@ -347,6 +324,7 @@ final class TelaPedidos extends JPanel {
         for (Etapa etapa : resultado.getEtapas()) {
             etapas.addRow(new Object[] {etapa.getCanal(), etapa.getFiltro(), etapa.getEntrada(), etapa.getSaida()});
         }
+        areaResultado.setVisible(true);
         if (!resultado.aprovado()) {
             mostrarStatus(resultado.getErro(), Estilo.ERRO);
             return;
@@ -355,14 +333,10 @@ final class TelaPedidos extends JPanel {
         subtotal.setText(Moeda.formatar(resultado.getSubtotal()));
         frete.setText(Moeda.formatar(resultado.getFrete()));
         total.setText(Moeda.formatar(resultado.getTotal()));
-        if (registrar) {
-            int numero = janela.registrarPedido(cliente.getText().strip(), cidade.getText().strip(),
-                    bairro.getText().strip(), pedido, resultado);
-            mostrarStatus("Pedido nº " + numero + " registrado no histórico.", Estilo.AZUL);
-            processar.setEnabled(false);
-        } else {
-            mostrarStatus("Cotação atualizada.", Estilo.TEXTO_SECUNDARIO);
-        }
+        int numero = janela.registrarPedido(cliente.getText().strip(), cidade.getText().strip(),
+                bairro.getText().strip(), pedido, resultado);
+        mostrarStatus("Pedido nº " + numero + " registrado no histórico.", Estilo.AZUL);
+        processar.setEnabled(false);
     }
 
     private BigDecimal lerDistancia() {
@@ -390,11 +364,12 @@ final class TelaPedidos extends JPanel {
 
     private void alterarPedido() {
         limparResultado();
+        areaResultado.setVisible(false);
         processar.setEnabled(true);
         if (carrinho.isEmpty()) {
             mostrarStatus("Adicione um produto para começar.", Estilo.TEXTO_SECUNDARIO);
         } else {
-            mostrarStatus("Processe o pedido ou calcule uma cotação.", Estilo.TEXTO_SECUNDARIO);
+            mostrarStatus("Use Processar pedido para calcular o total e registrar o pedido.", Estilo.TEXTO_SECUNDARIO);
         }
     }
 

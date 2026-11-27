@@ -2,7 +2,7 @@
 
 Projeto de Sistemas de Software, UFES, 2026-2. Tema 4 — **Pipes and Filters**.
 
-Aplicativo de demonstração que calcula o valor de pedidos de uma lanchonete para entrega ou retirada. O aplicativo Swing reúne cardápio, montagem do pedido, cotação e histórico da sessão. O resultado exibe os totais e a entrada e a saída de cada filtro.
+Aplicativo de demonstração que calcula o valor de pedidos de uma lanchonete para entrega ou retirada. O aplicativo Swing reúne cardápio, montagem do pedido e histórico da sessão. O resultado exibe os totais e a entrada e a saída de cada filtro.
 
 ## Como rodar pelo terminal
 
@@ -38,8 +38,7 @@ No NetBeans, escolha **File → Open Project** e selecione a pasta do projeto. N
 
 Em **Gerenciar pedidos**, selecione **Hambúrguer da casa**, informe a quantidade **2** e clique em **Adicionar item**. O subtotal será **R$ 50,00**.
 
-- **Recalcular cotação** executa os filtros e mostra o resultado na tela. A cotação fica fora do histórico.
-- **Processar pedido** executa o mesmo fluxo e registra o pedido aprovado. Use **Limpar** para montar outro pedido.
+- **Processar pedido** executa os filtros, exibe as etapas e registra o pedido aprovado. Use **Limpar** para montar outro pedido.
 - Em **Histórico**, selecione uma linha para visualizar as etapas percorridas. A **Visão geral** reúne os totais e a lista de pedidos registrados. Os dados da sessão duram até fechar o aplicativo.
 
 | Cenário | Frete | Total | Etapas |

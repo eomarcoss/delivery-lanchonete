@@ -12,6 +12,7 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
@@ -74,30 +75,35 @@ public final class JanelaPedido extends JFrame {
 
         JPanel conteudo = new JPanel(new BorderLayout());
         conteudo.add(criarMenu(), BorderLayout.WEST);
-        conteudo.add(telas, BorderLayout.CENTER);
+        JPanel area = new JPanel(new BorderLayout());
+        JLabel tituloSistema = Estilo.rotulo("Sistema de gerenciamento de pedidos", Estilo.TEXTO, Font.BOLD, 13);
+        tituloSistema.setOpaque(true);
+        tituloSistema.setBackground(Color.WHITE);
+        tituloSistema.setBorder(BorderFactory.createEmptyBorder(7, 17, 7, 12));
+        area.add(tituloSistema, BorderLayout.NORTH);
+        area.add(telas, BorderLayout.CENTER);
+        conteudo.add(area, BorderLayout.CENTER);
         setContentPane(conteudo);
         atualizarIndicadores();
         mostrarTela(PEDIDOS);
 
-        Rectangle area = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
-        setMinimumSize(new Dimension(Math.min(920, area.width), Math.min(650, area.height)));
-        setSize(Math.min(1200, area.width), Math.min(770, area.height));
+        Rectangle telaDisponivel = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        setMinimumSize(new Dimension(Math.min(920, telaDisponivel.width), Math.min(650, telaDisponivel.height)));
+        setSize(Math.min(1200, telaDisponivel.width), Math.min(770, telaDisponivel.height));
         setLocationRelativeTo(null);
     }
 
     private JPanel criarMenu() {
-        JPanel lateral = new JPanel(new BorderLayout(0, 22));
+        JPanel lateral = new JPanel(new BorderLayout(0, 17));
         lateral.setBackground(Estilo.MENU);
-        lateral.setPreferredSize(new Dimension(185, 0));
-        lateral.setBorder(BorderFactory.createEmptyBorder(21, 14, 18, 14));
+        lateral.setPreferredSize(new Dimension(180, 0));
+        lateral.setBorder(BorderFactory.createEmptyBorder(10, 6, 12, 6));
 
-        JPanel marca = new JPanel(new GridLayout(0, 1, 0, 1));
-        marca.setOpaque(false);
-        marca.add(Estilo.rotulo("Delivery", Color.WHITE, Font.BOLD, 25));
-        marca.add(Estilo.rotulo("Lanchonete", new Color(0xC4D6EF), Font.PLAIN, 14));
+        JLabel marca = Estilo.rotulo("Lanchonete", Estilo.AZUL, Font.BOLD, 19);
+        marca.setBorder(BorderFactory.createEmptyBorder(0, 5, 0, 0));
         lateral.add(marca, BorderLayout.NORTH);
 
-        JPanel links = new JPanel(new GridLayout(0, 1, 0, 6));
+        JPanel links = new JPanel(new GridLayout(0, 1, 0, 3));
         links.setOpaque(false);
         links.add(criarLink(VISAO_GERAL));
         links.add(criarLink(PRODUTOS));
@@ -112,13 +118,9 @@ public final class JanelaPedido extends JFrame {
     }
 
     private JButton criarLink(String titulo) {
-        JButton botao = new JButton(titulo);
+        JButton botao = Estilo.botao(titulo, false);
         botao.setHorizontalAlignment(SwingConstants.LEFT);
-        botao.setContentAreaFilled(false);
-        botao.setOpaque(true);
-        botao.setForeground(Color.WHITE);
-        botao.setFont(botao.getFont().deriveFont(Font.BOLD, 13f));
-        botao.setBorder(BorderFactory.createEmptyBorder(11, 11, 11, 11));
+        botao.setForeground(Estilo.AZUL);
         botao.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent evento) {
@@ -132,7 +134,9 @@ public final class JanelaPedido extends JFrame {
     private void mostrarTela(String nome) {
         cartoes.show(telas, nome);
         for (Map.Entry<String, JButton> item : menu.entrySet()) {
-            item.getValue().setBackground(item.getKey().equals(nome) ? Estilo.AZUL : Estilo.MENU);
+            boolean selecionado = item.getKey().equals(nome);
+            item.getValue().setBackground(selecionado ? Estilo.SELECAO : Color.WHITE);
+            Estilo.bordaBotao(item.getValue(), selecionado);
         }
         if (nome.equals(PEDIDOS)) {
             getRootPane().setDefaultButton(telaPedidos.getBotaoProcessar());
@@ -147,12 +151,12 @@ public final class JanelaPedido extends JFrame {
         topo.setOpaque(false);
         topo.add(Estilo.cabecalho(VISAO_GERAL, "Acompanhe os pedidos confirmados nesta sessão."), BorderLayout.NORTH);
 
-        JPanel resumo = new JPanel(new GridLayout(1, 4, 12, 0));
+        JPanel resumo = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 0));
         resumo.setOpaque(false);
-        resumo.add(cartaoIndicador("Pedidos registrados", totalPedidos));
-        resumo.add(cartaoIndicador("Entregas", totalEntregas));
-        resumo.add(cartaoIndicador("Retiradas", totalRetiradas));
-        resumo.add(cartaoIndicador("Total da sessão", valorDaSessao));
+        resumo.add(totalPedidos);
+        resumo.add(totalEntregas);
+        resumo.add(totalRetiradas);
+        resumo.add(valorDaSessao);
         topo.add(resumo, BorderLayout.CENTER);
         pagina.add(topo, BorderLayout.NORTH);
 
@@ -173,21 +177,15 @@ public final class JanelaPedido extends JFrame {
         return pagina;
     }
 
-    private static JPanel cartaoIndicador(String titulo, JLabel valor) {
-        JPanel painel = Estilo.secao(titulo);
-        painel.add(valor, BorderLayout.CENTER);
-        return painel;
-    }
-
     private static JLabel indicador() {
-        return Estilo.rotulo("", Estilo.AZUL, Font.BOLD, 25);
+        return Estilo.rotulo("", Estilo.TEXTO, Font.PLAIN, 12);
     }
 
     private void atualizarIndicadores() {
-        totalPedidos.setText(Integer.toString(registros.size()));
-        totalEntregas.setText(Integer.toString(entregas));
-        totalRetiradas.setText(Integer.toString(registros.size() - entregas));
-        valorDaSessao.setText(Moeda.formatar(valorDosPedidos));
+        totalPedidos.setText("Pedidos: " + registros.size());
+        totalEntregas.setText("Entregas: " + entregas);
+        totalRetiradas.setText("Retiradas: " + (registros.size() - entregas));
+        valorDaSessao.setText("Total da sessão: " + Moeda.formatar(valorDosPedidos));
     }
 
     private JPanel criarProdutos() {
@@ -232,15 +230,15 @@ public final class JanelaPedido extends JFrame {
 
     private JPanel criarHistorico() {
         JPanel pagina = Estilo.pagina();
-        pagina.add(Estilo.cabecalho("Histórico de pedidos", "Selecione um pedido para rever as etapas do Camel."),
+        pagina.add(Estilo.cabecalho("Histórico de pedidos", "Pedidos processados durante a sessão atual."),
                 BorderLayout.NORTH);
 
-        JPanel corpo = new JPanel(new GridLayout(2, 1, 0, 14));
+        JPanel corpo = new JPanel(new BorderLayout(0, 10));
         corpo.setOpaque(false);
         JPanel lista = Estilo.secao("Pedidos da sessão");
         JTable tabela = criarTabelaHistorico();
         lista.add(Estilo.rolagem(tabela, 175), BorderLayout.CENTER);
-        corpo.add(lista);
+        corpo.add(lista, BorderLayout.CENTER);
 
         JPanel detalhes = Estilo.secao("Etapas do pedido selecionado");
         DefaultTableModel etapas = Estilo.modelo("Canal", "Filtro", "Entrada", "Saída");
@@ -249,14 +247,17 @@ public final class JanelaPedido extends JFrame {
         JLabel destino = Estilo.rotulo("Selecione um pedido na tabela.", Estilo.TEXTO_SECUNDARIO, Font.PLAIN, 13);
         detalhes.add(Estilo.rolagem(trilha, 128), BorderLayout.CENTER);
         detalhes.add(destino, BorderLayout.SOUTH);
-        corpo.add(detalhes);
+        detalhes.setVisible(false);
+        corpo.add(detalhes, BorderLayout.SOUTH);
         pagina.add(corpo, BorderLayout.CENTER);
 
         tabela.getSelectionModel().addListSelectionListener(new ListSelectionListener() {
             @Override
             public void valueChanged(ListSelectionEvent evento) {
                 if (!evento.getValueIsAdjusting()) {
-                    atualizarDetalhes(tabela.getSelectedRow(), etapas, destino);
+                    int linha = tabela.getSelectedRow();
+                    atualizarDetalhes(linha, etapas, destino);
+                    detalhes.setVisible(linha >= 0);
                 }
             }
         });
