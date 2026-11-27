@@ -14,10 +14,10 @@ Tema 4. Laboratório 3, 1º de dezembro de 2026. A distribuição abaixo soma 35
 ## Prova de conceito
 
 1. Em um terminal, executem `java -jar target/delivery-lanchonete.jar`. A compilação pode ser feita antes da sessão com `mvn clean verify`.
-2. Selecionem dois hambúrgueres e processem uma entrega a 3 km. Mostrem os quatro canais e a formação do total de R$ 55,00.
-3. Alterem a distância para 5 km. Mostrem a mudança da estratégia de frete e o total de R$ 59,00.
-4. Mantenham o carrinho e escolham retirada. Mostrem os três canais compartilhados e o total de R$ 50,00.
-5. Limpem o carrinho e processem novamente. Mostrem que a validação produz a mensagem de erro e encerra essa execução antes dos cálculos.
+2. Adicionem dois hambúrgueres ao carrinho e processem uma entrega a 3 km. Mostrem os quatro canais e a formação do total de R$ 55,00.
+3. Alterem a distância para 5 km e cliquem em **Recalcular cotação**. Mostrem a mudança da estratégia de frete e o total de R$ 59,00.
+4. Mantenham o carrinho, escolham retirada e recalculem a cotação. Mostrem os três canais compartilhados e o total de R$ 50,00.
+5. Mostrem que o **Histórico** guarda o pedido confirmado e permite rever as etapas. Em seguida, limpem o carrinho e processem novamente. Mostrem que a validação produz a mensagem de erro e encerra essa execução antes dos cálculos.
 6. Abram `FluxoPedidos.java` e comparem os canais da tabela com os `direct:` das rotas. Se precisarem repetir os cenários sem interface gráfica, usem `java -jar target/delivery-lanchonete.jar --demo`.
 
 ## Pontos para discussão

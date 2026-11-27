@@ -7,262 +7,323 @@ import br.edu.ufes.delivery.pedido.Pedido.Item;
 import br.edu.ufes.delivery.pedido.Pedido.Modalidade;
 import br.edu.ufes.delivery.pedido.Pedido.Produto;
 import br.edu.ufes.delivery.pedido.ResultadoPedido;
+import br.edu.ufes.delivery.pedido.ResultadoPedido.Etapa;
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
+import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.math.BigDecimal;
-import java.text.ParseException;
 import java.util.ArrayList;
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
-import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JSpinner;
 import javax.swing.JTable;
-import javax.swing.JTextField;
-import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingConstants;
 import javax.swing.WindowConstants;
+import javax.swing.event.ListSelectionEvent;
+import javax.swing.event.ListSelectionListener;
 import javax.swing.table.DefaultTableModel;
 
 public final class JanelaPedido extends JFrame {
-    private static final Color FUNDO = new Color(0xF6F5F0);
-    private static final Color TEXTO = new Color(0x23342B);
-    private static final Color VERDE = new Color(0x276747);
-    private static final Color ERRO = new Color(0xA33029);
+    private static final String VISAO_GERAL = "Visão geral";
+    private static final String PRODUTOS = "Produtos";
+    private static final String PEDIDOS = "Gerenciar pedidos";
+    private static final String HISTORICO = "Histórico";
 
-    private final FluxoPedidos fluxo;
-    private final Map<Produto, JSpinner> quantidades = new EnumMap<>(Produto.class);
-    private final JComboBox<Modalidade> modalidade = new JComboBox<>(Modalidade.values());
-    private final JTextField distancia = new JTextField("3", 6);
-    private final JLabel subtotal = new JLabel("—", SwingConstants.RIGHT);
-    private final JLabel frete = new JLabel("—", SwingConstants.RIGHT);
-    private final JLabel total = new JLabel("—", SwingConstants.RIGHT);
-    private final JLabel status = new JLabel(" ");
-    private final DefaultTableModel etapas = new DefaultTableModel(
-            new String[] {"Canal", "Filtro", "Entrada", "Saída"}, 0) {
-        @Override
-        public boolean isCellEditable(int row, int column) {
-            return false;
-        }
-    };
+    private final CardLayout cartoes = new CardLayout();
+    private final JPanel telas = new JPanel(cartoes);
+    private final Map<String, JButton> menu = new LinkedHashMap<>();
+    private final List<Registro> registros = new ArrayList<>();
+    private final DefaultTableModel historico = Estilo.modelo("Pedido", "Cliente", "Modalidade", "Itens", "Total", "Status");
+    private final JLabel totalPedidos = indicador();
+    private final JLabel totalEntregas = indicador();
+    private final JLabel totalRetiradas = indicador();
+    private final JLabel valorDaSessao = indicador();
+    private final TelaPedidos telaPedidos;
+    private int entregas;
+    private BigDecimal valorDosPedidos = BigDecimal.ZERO;
 
     public JanelaPedido(FluxoPedidos fluxo) {
-        super("Lanchonete — Pedidos");
-        this.fluxo = fluxo;
+        super("Lanchonete | Delivery");
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
             @Override
-            public void windowClosed(WindowEvent event) {
+            public void windowClosed(WindowEvent evento) {
                 fluxo.close();
             }
         });
 
-        JPanel conteudo = new JPanel(new BorderLayout(0, 14));
-        conteudo.setBackground(FUNDO);
-        conteudo.setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
+        telaPedidos = new TelaPedidos(fluxo, this);
+        telas.add(criarVisaoGeral(), VISAO_GERAL);
+        telas.add(criarProdutos(), PRODUTOS);
+        telas.add(telaPedidos, PEDIDOS);
+        telas.add(criarHistorico(), HISTORICO);
+
+        JPanel conteudo = new JPanel(new BorderLayout());
+        conteudo.add(criarMenu(), BorderLayout.WEST);
+        conteudo.add(telas, BorderLayout.CENTER);
         setContentPane(conteudo);
+        atualizarIndicadores();
+        mostrarTela(PEDIDOS);
 
-        JPanel topo = new JPanel(new BorderLayout(0, 12));
-        topo.setOpaque(false);
-        JLabel titulo = new JLabel("Pedido da lanchonete");
-        titulo.setForeground(TEXTO);
-        titulo.setFont(titulo.getFont().deriveFont(Font.BOLD, 25f));
-        topo.add(titulo, BorderLayout.NORTH);
-
-        JPanel blocos = new JPanel(new GridLayout(1, 2, 14, 0));
-        blocos.setOpaque(false);
-        blocos.add(criarCardapio());
-        blocos.add(criarResumo());
-        topo.add(blocos, BorderLayout.CENTER);
-        conteudo.add(topo, BorderLayout.NORTH);
-        conteudo.add(criarTabela(), BorderLayout.CENTER);
-
-        setMinimumSize(new Dimension(840, 510));
-        setSize(970, 555);
+        Rectangle area = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        setMinimumSize(new Dimension(Math.min(920, area.width), Math.min(650, area.height)));
+        setSize(Math.min(1200, area.width), Math.min(770, area.height));
         setLocationRelativeTo(null);
     }
 
-    private JPanel criarCardapio() {
-        JPanel painel = secao("Cardápio");
-        JPanel grade = new JPanel(new GridLayout(0, 3, 8, 5));
-        grade.setOpaque(false);
-        grade.add(new JLabel("Produto"));
-        grade.add(new JLabel("Preço unitário"));
-        grade.add(new JLabel("Quantidade"));
+    private JPanel criarMenu() {
+        JPanel lateral = new JPanel(new BorderLayout(0, 22));
+        lateral.setBackground(Estilo.MENU);
+        lateral.setPreferredSize(new Dimension(185, 0));
+        lateral.setBorder(BorderFactory.createEmptyBorder(21, 14, 18, 14));
 
-        for (Produto produto : Produto.values()) {
-            JSpinner quantidade = new JSpinner(new SpinnerNumberModel(0, 0, 99, 1));
-            quantidades.put(produto, quantidade);
-            JLabel nome = new JLabel(produto.getNome());
-            nome.setLabelFor(quantidade);
-            grade.add(nome);
-            grade.add(new JLabel(Moeda.formatar(produto.getPreco())));
-            grade.add(quantidade);
-        }
-        painel.add(grade, BorderLayout.CENTER);
-        return painel;
+        JPanel marca = new JPanel(new GridLayout(0, 1, 0, 1));
+        marca.setOpaque(false);
+        marca.add(Estilo.rotulo("Delivery", Color.WHITE, Font.BOLD, 25));
+        marca.add(Estilo.rotulo("Lanchonete", new Color(0xC4D6EF), Font.PLAIN, 14));
+        lateral.add(marca, BorderLayout.NORTH);
+
+        JPanel links = new JPanel(new GridLayout(0, 1, 0, 6));
+        links.setOpaque(false);
+        links.add(criarLink(VISAO_GERAL));
+        links.add(criarLink(PRODUTOS));
+        links.add(criarLink(PEDIDOS));
+        links.add(criarLink(HISTORICO));
+
+        JPanel navegacao = new JPanel(new BorderLayout());
+        navegacao.setOpaque(false);
+        navegacao.add(links, BorderLayout.NORTH);
+        lateral.add(navegacao, BorderLayout.CENTER);
+        return lateral;
     }
 
-    private JPanel criarResumo() {
-        JPanel painel = secao("Resumo do pedido");
-        JPanel valores = new JPanel(new GridLayout(0, 2, 8, 3));
-        valores.setOpaque(false);
-        valores.add(new JLabel("Modalidade"));
-        valores.add(modalidade);
-        JLabel rotuloDistancia = new JLabel("Distância (km)");
-        rotuloDistancia.setLabelFor(distancia);
-        valores.add(rotuloDistancia);
-        valores.add(distancia);
-        valores.add(new JLabel("Subtotal"));
-        valores.add(subtotal);
-        valores.add(new JLabel("Frete"));
-        valores.add(frete);
-        JLabel rotuloTotal = new JLabel("Total");
-        rotuloTotal.setFont(rotuloTotal.getFont().deriveFont(Font.BOLD));
-        total.setFont(total.getFont().deriveFont(Font.BOLD, 16f));
-        total.setForeground(VERDE);
-        valores.add(rotuloTotal);
-        valores.add(total);
-        painel.add(valores, BorderLayout.CENTER);
+    private JButton criarLink(String titulo) {
+        JButton botao = new JButton(titulo);
+        botao.setHorizontalAlignment(SwingConstants.LEFT);
+        botao.setContentAreaFilled(false);
+        botao.setOpaque(true);
+        botao.setForeground(Color.WHITE);
+        botao.setFont(botao.getFont().deriveFont(Font.BOLD, 13f));
+        botao.setBorder(BorderFactory.createEmptyBorder(11, 11, 11, 11));
+        botao.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent evento) {
+                mostrarTela(titulo);
+            }
+        });
+        menu.put(titulo, botao);
+        return botao;
+    }
 
-        JPanel acoes = new JPanel(new FlowLayout(FlowLayout.RIGHT, 7, 0));
+    private void mostrarTela(String nome) {
+        cartoes.show(telas, nome);
+        for (Map.Entry<String, JButton> item : menu.entrySet()) {
+            item.getValue().setBackground(item.getKey().equals(nome) ? Estilo.AZUL : Estilo.MENU);
+        }
+        if (nome.equals(PEDIDOS)) {
+            getRootPane().setDefaultButton(telaPedidos.getBotaoProcessar());
+        } else {
+            getRootPane().setDefaultButton(null);
+        }
+    }
+
+    private JPanel criarVisaoGeral() {
+        JPanel pagina = Estilo.pagina();
+        JPanel topo = new JPanel(new BorderLayout(0, 16));
+        topo.setOpaque(false);
+        topo.add(Estilo.cabecalho(VISAO_GERAL, "Acompanhe os pedidos confirmados nesta sessão."), BorderLayout.NORTH);
+
+        JPanel resumo = new JPanel(new GridLayout(1, 4, 12, 0));
+        resumo.setOpaque(false);
+        resumo.add(cartaoIndicador("Pedidos registrados", totalPedidos));
+        resumo.add(cartaoIndicador("Entregas", totalEntregas));
+        resumo.add(cartaoIndicador("Retiradas", totalRetiradas));
+        resumo.add(cartaoIndicador("Total da sessão", valorDaSessao));
+        topo.add(resumo, BorderLayout.CENTER);
+        pagina.add(topo, BorderLayout.NORTH);
+
+        JPanel lista = Estilo.secao("Pedidos da sessão");
+        lista.add(Estilo.rolagem(criarTabelaHistorico(), 210), BorderLayout.CENTER);
+        JButton novoPedido = Estilo.botao("Abrir pedidos", true);
+        novoPedido.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent evento) {
+                mostrarTela(PEDIDOS);
+            }
+        });
+        JPanel acoes = new JPanel(new BorderLayout());
         acoes.setOpaque(false);
-        JButton limpar = new JButton("Limpar");
-        limpar.addActionListener(new ActionListener() {
-            @Override
-            public void actionPerformed(ActionEvent evento) {
-                limpar();
-            }
-        });
-        JButton processar = new JButton("Processar pedido");
-        processar.addActionListener(new ActionListener() {
-            @Override
-            public void actionPerformed(ActionEvent evento) {
-                processar();
-            }
-        });
-        acoes.add(limpar);
-        acoes.add(processar);
-        painel.add(acoes, BorderLayout.SOUTH);
-        getRootPane().setDefaultButton(processar);
-        modalidade.addActionListener(new ActionListener() {
-            @Override
-            public void actionPerformed(ActionEvent evento) {
-                distancia.setEnabled(modalidade.getSelectedItem() == Modalidade.ENTREGA);
-            }
-        });
+        acoes.add(novoPedido, BorderLayout.WEST);
+        lista.add(acoes, BorderLayout.SOUTH);
+        pagina.add(lista, BorderLayout.CENTER);
+        return pagina;
+    }
+
+    private static JPanel cartaoIndicador(String titulo, JLabel valor) {
+        JPanel painel = Estilo.secao(titulo);
+        painel.add(valor, BorderLayout.CENTER);
         return painel;
     }
 
-    private JPanel criarTabela() {
-        JPanel painel = secao("Etapas do processamento");
-        JTable tabela = new JTable(etapas);
-        tabela.setFillsViewportHeight(true);
-        tabela.setRowHeight(24);
-        tabela.getTableHeader().setReorderingAllowed(false);
-        tabela.getColumnModel().getColumn(0).setPreferredWidth(130);
-        tabela.getColumnModel().getColumn(1).setPreferredWidth(140);
-        tabela.getColumnModel().getColumn(2).setPreferredWidth(210);
-        tabela.getColumnModel().getColumn(3).setPreferredWidth(370);
-        painel.add(new JScrollPane(tabela), BorderLayout.CENTER);
-        painel.add(status, BorderLayout.SOUTH);
-        return painel;
+    private static JLabel indicador() {
+        return Estilo.rotulo("", Estilo.AZUL, Font.BOLD, 25);
     }
 
-    private static JPanel secao(String titulo) {
-        JPanel painel = new JPanel(new BorderLayout(0, 8));
-        painel.setBackground(Color.WHITE);
-        painel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(0xDADFD8)),
-                BorderFactory.createEmptyBorder(11, 12, 11, 12)));
-        JLabel rotulo = new JLabel(titulo);
-        rotulo.setForeground(TEXTO);
-        rotulo.setFont(rotulo.getFont().deriveFont(Font.BOLD, 15f));
-        painel.add(rotulo, BorderLayout.NORTH);
-        return painel;
+    private void atualizarIndicadores() {
+        totalPedidos.setText(Integer.toString(registros.size()));
+        totalEntregas.setText(Integer.toString(entregas));
+        totalRetiradas.setText(Integer.toString(registros.size() - entregas));
+        valorDaSessao.setText(Moeda.formatar(valorDosPedidos));
     }
 
-    private void processar() {
-        limparResultado();
-        List<Item> itens = new ArrayList<>();
-        for (Map.Entry<Produto, JSpinner> linha : quantidades.entrySet()) {
-            JSpinner spinner = linha.getValue();
-            try {
-                spinner.commitEdit();
-            } catch (ParseException falha) {
-                mostrarStatus("Confira a quantidade de " + linha.getKey().getNome() + ".", ERRO);
-                spinner.requestFocusInWindow();
-                return;
-            }
-            int quantidade = (Integer) spinner.getValue();
-            if (quantidade > 0) {
-                itens.add(new Item(linha.getKey(), quantidade));
-            }
+    private JPanel criarProdutos() {
+        JPanel pagina = Estilo.pagina();
+        pagina.add(Estilo.cabecalho(PRODUTOS, "Consulte o cardápio e escolha um produto para o pedido."), BorderLayout.NORTH);
+        DefaultTableModel modelo = Estilo.modelo("Código", "Produto", "Descrição", "Preço");
+        Produto[] produtos = Produto.values();
+        for (Produto produto : produtos) {
+            modelo.addRow(new Object[] {produto.getCodigo(), produto.getNome(), produto.getDescricao(),
+                    Moeda.formatar(produto.getPreco())});
         }
+        JTable tabela = Estilo.tabela(modelo);
+        Estilo.larguras(tabela, 76, 250, 385, 103);
+        JButton escolher = Estilo.botao("Selecionar no pedido", true);
+        escolher.setEnabled(false);
+        tabela.getSelectionModel().addListSelectionListener(new ListSelectionListener() {
+            @Override
+            public void valueChanged(ListSelectionEvent evento) {
+                escolher.setEnabled(tabela.getSelectedRow() >= 0);
+            }
+        });
+        escolher.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent evento) {
+                int linha = tabela.getSelectedRow();
+                if (linha >= 0) {
+                    telaPedidos.selecionarProduto(produtos[linha]);
+                    mostrarTela(PEDIDOS);
+                }
+            }
+        });
 
-        Modalidade modo = (Modalidade) modalidade.getSelectedItem();
-        BigDecimal quilometros = modo == Modalidade.ENTREGA ? lerDistancia() : null;
-        ResultadoPedido resultado = fluxo.processar(new Pedido(itens, modo, quilometros));
-        for (ResultadoPedido.Etapa etapa : resultado.getEtapas()) {
+        JPanel lista = Estilo.secao("Cardápio disponível");
+        lista.add(Estilo.rolagem(tabela, 220), BorderLayout.CENTER);
+        JPanel acoes = new JPanel(new BorderLayout());
+        acoes.setOpaque(false);
+        acoes.add(escolher, BorderLayout.WEST);
+        lista.add(acoes, BorderLayout.SOUTH);
+        pagina.add(lista, BorderLayout.CENTER);
+        return pagina;
+    }
+
+    private JPanel criarHistorico() {
+        JPanel pagina = Estilo.pagina();
+        pagina.add(Estilo.cabecalho("Histórico de pedidos", "Selecione um pedido para rever as etapas do Camel."),
+                BorderLayout.NORTH);
+
+        JPanel corpo = new JPanel(new GridLayout(2, 1, 0, 14));
+        corpo.setOpaque(false);
+        JPanel lista = Estilo.secao("Pedidos da sessão");
+        JTable tabela = criarTabelaHistorico();
+        lista.add(Estilo.rolagem(tabela, 175), BorderLayout.CENTER);
+        corpo.add(lista);
+
+        JPanel detalhes = Estilo.secao("Etapas do pedido selecionado");
+        DefaultTableModel etapas = Estilo.modelo("Canal", "Filtro", "Entrada", "Saída");
+        JTable trilha = Estilo.tabela(etapas);
+        Estilo.larguras(trilha, 128, 170, 230, 300);
+        JLabel destino = Estilo.rotulo("Selecione um pedido na tabela.", Estilo.TEXTO_SECUNDARIO, Font.PLAIN, 13);
+        detalhes.add(Estilo.rolagem(trilha, 128), BorderLayout.CENTER);
+        detalhes.add(destino, BorderLayout.SOUTH);
+        corpo.add(detalhes);
+        pagina.add(corpo, BorderLayout.CENTER);
+
+        tabela.getSelectionModel().addListSelectionListener(new ListSelectionListener() {
+            @Override
+            public void valueChanged(ListSelectionEvent evento) {
+                if (!evento.getValueIsAdjusting()) {
+                    atualizarDetalhes(tabela.getSelectedRow(), etapas, destino);
+                }
+            }
+        });
+        return pagina;
+    }
+
+    private JTable criarTabelaHistorico() {
+        JTable tabela = Estilo.tabela(historico);
+        Estilo.larguras(tabela, 60, 155, 100, 320, 105, 100);
+        return tabela;
+    }
+
+    private void atualizarDetalhes(int linha, DefaultTableModel etapas, JLabel destino) {
+        etapas.setRowCount(0);
+        if (linha < 0) {
+            destino.setText("Selecione um pedido na tabela.");
+            return;
+        }
+        Registro registro = registros.get(linha);
+        for (Etapa etapa : registro.resultado.getEtapas()) {
             etapas.addRow(new Object[] {etapa.getCanal(), etapa.getFiltro(), etapa.getEntrada(), etapa.getSaida()});
         }
-        if (resultado.aprovado()) {
-            subtotal.setText(Moeda.formatar(resultado.getSubtotal()));
-            frete.setText(Moeda.formatar(resultado.getFrete()));
-            total.setText(Moeda.formatar(resultado.getTotal()));
-            mostrarStatus("Pedido processado.", VERDE);
-        } else {
-            mostrarStatus(resultado.getErro(), ERRO);
-        }
+        destino.setText(registro.destino);
     }
 
-    private BigDecimal lerDistancia() {
-        String valor = distancia.getText().strip().replace(',', '.');
-        if (!valor.matches("[0-9]+(?:\\.[0-9]+)?")) {
-            return null;
-        }
-        return new BigDecimal(valor);
-    }
-
-    private void limpar() {
-        for (JSpinner spinner : quantidades.values()) {
-            spinner.setValue(0);
-            JComponent componente = spinner.getEditor();
-            if (componente instanceof JSpinner.DefaultEditor) {
-                JSpinner.DefaultEditor editor = (JSpinner.DefaultEditor) componente;
-                editor.getTextField().setValue(0);
+    int registrarPedido(String cliente, String cidade, String bairro, Pedido pedido, ResultadoPedido resultado) {
+        int numero = registros.size() + 1;
+        registros.add(new Registro(descreverDestino(cidade, bairro, pedido), resultado));
+        String nome = cliente.isEmpty() ? "Cliente avulso" : cliente;
+        StringBuilder itens = new StringBuilder();
+        for (Item item : pedido.getItens()) {
+            if (itens.length() > 0) {
+                itens.append(", ");
             }
+            itens.append(item.getQuantidade()).append("x ").append(item.getProduto().getNome());
         }
-        modalidade.setSelectedItem(Modalidade.ENTREGA);
-        distancia.setText("3");
-        limparResultado();
+        historico.addRow(new Object[] {numero, nome, pedido.getModalidade(), itens.toString(),
+                Moeda.formatar(resultado.getTotal()), "Aprovado"});
+        if (pedido.getModalidade() == Modalidade.ENTREGA) {
+            entregas++;
+        }
+        valorDosPedidos = valorDosPedidos.add(resultado.getTotal());
+        atualizarIndicadores();
+        return numero;
     }
 
-    private void limparResultado() {
-        etapas.setRowCount(0);
-        subtotal.setText("—");
-        frete.setText("—");
-        total.setText("—");
-        mostrarStatus(" ", TEXTO);
+    private static String descreverDestino(String cidade, String bairro, Pedido pedido) {
+        if (pedido.getModalidade() == Modalidade.RETIRADA) {
+            return "Retirada no balcão";
+        }
+        String destino = "Entrega · " + pedido.getDistanciaKm().toPlainString().replace('.', ',') + " km";
+        if (!bairro.isEmpty()) {
+            destino += " · " + bairro;
+        }
+        if (!cidade.isEmpty()) {
+            destino += " · " + cidade;
+        }
+        return destino;
     }
 
-    private void mostrarStatus(String mensagem, Color cor) {
-        status.setText(mensagem);
-        status.setForeground(cor);
+    private static final class Registro {
+        private final String destino;
+        private final ResultadoPedido resultado;
+
+        private Registro(String destino, ResultadoPedido resultado) {
+            this.destino = destino;
+            this.resultado = resultado;
+        }
     }
 }

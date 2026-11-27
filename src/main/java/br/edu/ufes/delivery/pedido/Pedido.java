@@ -50,17 +50,29 @@ public final class Pedido {
     }
 
     public enum Produto {
-        HAMBURGUER("Hambúrguer da casa", "25.00"),
-        SANDUICHE("Sanduíche vegetariano", "22.00"),
-        BATATA("Batata frita", "12.00"),
-        SUCO("Suco natural", "8.00");
+        HAMBURGUER(1, "Hambúrguer da casa", "Pão, hambúrguer e molho da casa", "25.00"),
+        SANDUICHE(2, "Sanduíche vegetariano", "Pão, vegetais e molho da casa", "22.00"),
+        BATATA(3, "Batata frita", "Porção individual", "12.00"),
+        SUCO(4, "Suco natural", "Copo de 300 ml", "8.00");
 
+        private final int codigo;
         private final String nome;
+        private final String descricao;
         private final BigDecimal preco;
 
-        Produto(String nome, String preco) {
+        Produto(int codigo, String nome, String descricao, String preco) {
+            this.codigo = codigo;
             this.nome = nome;
+            this.descricao = descricao;
             this.preco = new BigDecimal(preco);
+        }
+
+        public int getCodigo() {
+            return codigo;
+        }
+
+        public String getDescricao() {
+            return descricao;
         }
 
         public String getNome() {
